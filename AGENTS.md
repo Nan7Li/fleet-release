@@ -1,41 +1,40 @@
-# 給 AI：怎麼替使用者安裝 fleet
+# 給 AI：怎麼替使用者部署 fleet
 
-fleet 裝在使用者自己的 Cloudflare 帳號，之後能以 root 操作他的機器。照下面的順序做，不要自己改用別的部署方式。
+使用者只要說「幫我部署 fleet」，剩下的由你負責。fleet 是一個 MCP 服務，裝在使用者自己的 Cloudflare 帳號，用來管理他的 VPS，之後能以 root 操作那些機器。
+
+## 怎麼跟使用者互動
+
+- 能自己做的直接做，不要叫使用者打指令、改檔案或選設定。設定用下面的預設值。
+- 需要他動手時，**一次只講一件事**，寫清楚點哪裡，等他說好了再講下一件。
+- 只在裝之前請他確認一次。
 
 ## 規則
 
-- 不要請使用者把 bot token、主密鑰或任何密碼貼到對話裡。
-- 不要讀取或顯示使用者填的 `setup.env` 和 `master-key.txt`；要確認有沒有填，用 `./setup.sh check`。
-- 不要修改 `worker/`、`public/`、`schema.sql`。
-- `setup.sh` 停下來時，把錯誤告訴使用者並照訊息處理。不要自行刪除 Cloudflare 上的資源，也不要刪 `wrangler.local.jsonc`。
+- 不要請使用者把 bot token、主密鑰或任何密碼貼到對話裡，也不要替他產生主密鑰。
+- 不要修改 `worker/`、`public/`、`schema.sql`，不要改用別的部署方式。
+- 出錯時照 `setup.sh` 的訊息處理，排除後重跑，它會接著做。不要自行刪除 Cloudflare 上的資源，也不要刪 `wrangler.local.jsonc`。
+- 資料夾裡如果有 `master-key.txt`，不要讀取。
 
-## 先分清楚你在哪裡執行
+## 部署
 
-- **本機**：你跑在使用者自己的電腦上，他能用編輯器打開這個資料夾。
-- **雲端**：你跑在虛擬機或遠端沙箱，使用者碰不到這裡的檔案。密鑰改由他在 Cloudflare 後台填，不經過你。
-
-不確定就問使用者，或當成雲端。
-
-## 安裝
-
-1. 確認環境：macOS、Linux 或 WSL，有 bash、curl、Node.js 22 以上。
-2. 請使用者用 @BotFather 建立一個專用 Telegram bot。準備設定檔：`cp setup.env.example setup.env`。
-   - 本機：請使用者自己填好，範本裡有說明。
-   - 雲端：由你填 `FLEET_SECRETS=dashboard`、`FLEET_DOMAIN`，這些不是密鑰，可以在對話裡問。`TG_BOT_TOKEN` 留空，不要向使用者要。
-   - 沒有網域可以把 `FLEET_DOMAIN` 留空，會用免費的 `workers.dev` 網址。使用者或他的機器在中國大陸時，先提醒他這種網址通常連不上，建議用自己的網域。
-3. 執行 `npx --yes wrangler@4 whoami`。沒登入的話：
-   - 本機：請使用者執行 `npx wrangler login`，在瀏覽器按同意。
-   - 雲端：在背景執行 `npx --yes wrangler@4 login --device`，把顯示的網址與代碼給使用者，等他在瀏覽器核准。
-4. 執行 `./setup.sh check`。這一步不會建立任何東西。
-5. 把檢查結果的 Worker 名稱、網域和將建立的資源告訴使用者，**得到同意後**才執行 `./setup.sh`。需要幾分鐘，逾時請設 10 分鐘以上。
-6. 中途失敗，排除原因後直接重跑 `./setup.sh`，會接著做。
-7. 雲端：把 `setup.sh` 最後顯示的後台步驟轉告使用者，並把 `wrangler.local.jsonc` 交給他保存（裡面沒有密鑰）。全部完成後執行 `npx --yes wrangler@4 logout`，不要把他的 Cloudflare 登入留在這台機器。
-
-## 裝完後，請使用者做
-
-1. 本機：自己打開 `master-key.txt`，存進密碼管理器，再刪掉該檔與 `setup.env`。雲端：主密鑰就是他在後台填的 `MCP_TOKEN`。
-2. 到 `https://<網域>/panel`（網址以 `setup.sh` 最後顯示的為準） 用主密鑰登入，先按「綁定 Telegram」再按 bot 的「開始」，然後替你產生一把專用密鑰，照頁面的設定接上。claude.ai 則新增自訂連接器 `https://<網域>/mcp`。
-3. 重新開一個對話。你會看到 fleet 的工具，先呼叫 `list_machines`。
+1. **準備**（自己做）：確認有 bash、curl、Node.js 22 以上，clone 這個儲存庫並進入資料夾，寫入預設設定：
+   ```sh
+   printf 'FLEET_SECRETS=dashboard\nFLEET_NAME=fleet\nFLEET_DOMAIN=\n' > setup.env
+   ```
+   `FLEET_DOMAIN` 留空會用免費的 `workers.dev` 網址。使用者提過自己有網域（要已加入 Cloudflare）就填進去。他或他的機器在中國大陸時，`workers.dev` 通常連不上，要先問他有沒有網域。
+2. **登入 Cloudflare**：先跑 `npx --yes wrangler@4 whoami`，沒登入才做。
+   - 你跑在使用者的電腦上：執行 `npx --yes wrangler@4 login`，請他在跳出的瀏覽器按同意。
+   - 你跑在雲端或沙箱：在背景執行 `npx --yes wrangler@4 login --device`，把網址和代碼給他。
+   - 帳號不只一個時，問他要用哪個，把 ID 寫進 `setup.env` 的 `CLOUDFLARE_ACCOUNT_ID`。
+3. **檢查**（自己做）：`./setup.sh check`，不會建立任何東西。說已有同名 Worker 時，把 `FLEET_NAME` 改成 `fleet-mcp` 再檢查。
+4. **確認一次**：用一兩句話說會在他的帳號建立什麼，得到同意後執行 `./setup.sh`，逾時設 10 分鐘以上。
+5. **建 bot**：請他在 Telegram 找 @BotFather，傳 `/newbot`，照指示取名，把拿到的 token 留著，不要貼給你。
+6. **填兩個密鑰**：請他打開 https://dash.cloudflare.com → Workers & Pages → 這個 Worker → Settings → Variables and Secrets，新增兩個，類型都選 Secret，然後按 Deploy：
+   - `TG_BOT_TOKEN`：剛才的 token
+   - `MCP_TOKEN`：他用密碼管理器產生的主密鑰，至少 24 個字，要存好
+7. **綁定**：請他打開 `setup.sh` 最後顯示的面板網址，用 `MCP_TOKEN` 登入，按「綁定 Telegram」，再按 bot 的「開始」。
+8. **接上你自己**：請他在面板替你產生一把密鑰，照頁面顯示的設定自己接上（密鑰不要貼給你）。claude.ai 則新增自訂連接器 `https://<網域>/mcp`，用主密鑰登入。接好後要重開一個對話，才看得到 fleet 的工具。
+9. **收尾**：請他保存 `wrangler.local.jsonc`，更新時要用，裡面沒有密鑰。你跑在雲端時，執行 `npx --yes wrangler@4 logout`，不要留著他的登入。最後告訴他，下次可以說「幫我把一台機器加進 fleet」。
 
 ## 加入機器
 

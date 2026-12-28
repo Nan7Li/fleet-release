@@ -6,6 +6,20 @@
 
 > 免費使用，但不是開源軟體。這裡只提供編譯後的檔案，條款見 [LICENSE](LICENSE)。
 
+## 安裝：跟 AI 說一句話
+
+在 Claude Code、Codex 等能執行指令的 AI 裡說：
+
+```
+幫我部署 https://github.com/Nan7Li/fleet-release
+```
+
+AI 會做完大部分的事，需要你時會一步一步帶你：登入 Cloudflare、建一個 Telegram bot、填兩個密鑰、按一下綁定。不用懂程式，也不需要先買網域。
+
+**密鑰不要貼到對話裡**，AI 也不該向你要。
+
+> 給 AI：請先讀 [AGENTS.md](AGENTS.md)，照裡面的步驟做。
+
 ## 能做什麼
 
 - **一份機器資料**：用途、線路、到期日、服務與對外的埠，每個 AI 看到的都一樣
@@ -21,17 +35,6 @@
 - 一個專用的 Telegram bot（找 @BotFather 建立）
 - 安裝用的電腦：macOS、Linux 或 WSL，有 Node.js 22 以上
 - 被管理的機器：x86_64 Linux，用 systemd 或 OpenRC（Debian、Ubuntu、Alpine 等）。目前不支援 ARM
-
-## 讓 AI 幫你裝
-
-在 Claude Code、Codex 這類能執行指令的 AI 工具裡貼上：
-
-```
-幫我安裝 https://github.com/Nan7Li/fleet-release
-先 git clone 下來，讀 AGENTS.md，照裡面的步驟做。
-```
-
-你只要做三件事：填 `setup.env`、在瀏覽器登入 Cloudflare、同意安裝。**密鑰只填在檔案裡，不要貼到對話。** AI 跑在雲端虛擬機也可以，這時 bot token 與主密鑰由你直接填在 Cloudflare 後台。不能執行指令的聊天機器人不適用。
 
 ## 沒有網域
 
