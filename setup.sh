@@ -33,7 +33,7 @@ put() { # 把 CONF 裡的佔位符換成值
 field() { sed -n "$1" "$CONF" | head -1; }
 release() {
   wr d1 execute "$FLEET_NAME" --remote --yes --file schema.sql -c "$CONF"
-  wr deploy -c "$CONF"
+  wr deploy -c "$CONF" 2>&1 | tee "$CONF.log" || die "部署失敗。沒有自己的網域時，請先到 Cloudflare 後台打開一次 Workers 頁面，讓它建立 workers.dev 網址，再重跑"
 }
 # 有簽章金鑰 = 裝完了。查不到要停下來，不能當成沒裝：換掉金鑰會讓所有機器斷線
 installed() {
@@ -47,6 +47,7 @@ installed() {
 if [ -s "$CONF" ]; then
   FLEET_NAME=$(field 's/^  "name": "\(.*\)",$/\1/p')
   FLEET_DOMAIN=$(field 's|.*"PUBLIC_URL": "https://\(.*\)".*|\1|p')
+  [ "$FLEET_DOMAIN" != __DOMAIN__ ] || FLEET_DOMAIN=
 fi
 if [ "$MODE" = update ]; then
   [ -s "$CONF" ] || die "找不到 $CONF，請把安裝時產生的檔案放回這個資料夾"
@@ -63,12 +64,14 @@ ask() { # 變數名、說明、預設值、是否隱藏
 }
 MISSING=
 ask FLEET_NAME "Worker 名稱" fleet
-ask FLEET_DOMAIN "網域（已在你的 Cloudflare 帳號，如 fleet.example.com）" ""
+if [ -t 0 ] && [ ! -s "$CONF" ] && [ -z "$FLEET_DOMAIN" ]; then
+  read -rp "網域（已在你的 Cloudflare 帳號，如 fleet.example.com；沒有就按 Enter，用免費的 workers.dev）：" FLEET_DOMAIN
+fi
 ask TG_BOT_TOKEN "專用 Telegram bot 的 token（找 @BotFather 建立，並先對它傳一則訊息）" "" hide
 ask TG_CHAT_ID "你的 Telegram 數字 ID（可問 @userinfobot）" ""
 [ -z "$MISSING" ] || die "setup.env 還沒填：$MISSING"
 [[ $FLEET_NAME =~ ^[a-z0-9][a-z0-9-]{0,50}$ ]] || die "FLEET_NAME 只能用小寫英數與 -"
-[[ $FLEET_DOMAIN =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || die "FLEET_DOMAIN 格式錯誤，只填網域，不含 https://"
+[ -z "$FLEET_DOMAIN" ] || [[ $FLEET_DOMAIN =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || die "FLEET_DOMAIN 格式錯誤，只填網域，不含 https://"
 [[ $TG_BOT_TOKEN =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die "TG_BOT_TOKEN 格式錯誤"
 [[ $TG_CHAT_ID =~ ^[0-9]+$ ]] || die "TG_CHAT_ID 要是數字"
 
@@ -85,11 +88,16 @@ elif installed; then
   die "已經安裝過了。更新請用 ./setup.sh update"
 fi
 if [ "$MODE" = check ]; then
-  echo "檢查通過。將安裝 Worker「$FLEET_NAME」到 https://$FLEET_DOMAIN，並建立同名 D1 與 KV「$FLEET_NAME-oauth」"
+  WHERE="免費的 workers.dev 網址（部署後才知道完整網址）"; [ -z "$FLEET_DOMAIN" ] || WHERE="https://$FLEET_DOMAIN"
+  echo "檢查通過。將安裝 Worker「$FLEET_NAME」到 $WHERE ，並建立同名 D1 與 KV「$FLEET_NAME-oauth」"
   exit
 fi
 
-[ -s "$CONF" ] || { cp wrangler.jsonc "$CONF"; put __NAME__ "$FLEET_NAME"; put __DOMAIN__ "$FLEET_DOMAIN"; }
+[ -s "$CONF" ] || { cp wrangler.jsonc "$CONF"; put __NAME__ "$FLEET_NAME"
+  if [ -n "$FLEET_DOMAIN" ]; then put __DOMAIN__ "$FLEET_DOMAIN"
+  else put '"workers_dev": false' '"workers_dev": true'; put '  "routes": [{ "pattern": "__DOMAIN__", "custom_domain": true }],
+' ''; fi
+}
 if grep -q __D1_ID__ "$CONF"; then
   echo "建立 D1…"
   OUT=$(wr d1 create "$FLEET_NAME" 2>&1) || die "建立 D1 失敗：$OUT"
@@ -105,6 +113,14 @@ if grep -q __KV_ID__ "$CONF"; then
   put __KV_ID__ "$ID"
 fi
 release
+if [ -z "$FLEET_DOMAIN" ]; then
+  # 網址要部署後才知道，寫進設定再部署一次
+  FLEET_DOMAIN=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' "$CONF.log" | head -1 | sed 's|^https://||') || true
+  [ -n "$FLEET_DOMAIN" ] || die "部署結果裡找不到 workers.dev 網址，請看 $CONF.log"
+  put __DOMAIN__ "$FLEET_DOMAIN"
+  release
+fi
+rm -f "$CONF.log"
 
 rand() { node -pe 'require("crypto").randomBytes(32).toString("hex")'; }
 [ -s "$KEYFILE" ] || rand > "$KEYFILE"

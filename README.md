@@ -17,7 +17,7 @@
 
 ## 需要準備
 
-- Cloudflare 帳號，以及一個已加入的網域
+- Cloudflare 帳號。網域可有可無，見下方「沒有網域」
 - 一個專用的 Telegram bot（找 @BotFather 建立）
 - 安裝用的電腦：macOS、Linux 或 WSL，有 Node.js 22 以上
 - 被管理的機器：x86_64 Linux，用 systemd 或 OpenRC（Debian、Ubuntu、Alpine 等）。目前不支援 ARM
@@ -32,6 +32,13 @@
 ```
 
 你只要做三件事：填 `setup.env`、在瀏覽器登入 Cloudflare、同意安裝。**密鑰只填在檔案裡，不要貼到對話。** 網頁版聊天機器人不能在你的電腦上執行指令，不適用。
+
+## 沒有網域
+
+`FLEET_DOMAIN` 留空就好，會用 Cloudflare 免費的網址，例如 `https://fleet.你的帳號.workers.dev`，功能一樣。第一次用 Workers 的帳號，請先到 Cloudflare 後台打開一次 Workers 頁面。
+
+- `workers.dev` 在中國大陸通常連不上。你的電腦或要管理的機器在那裡，請用自己的網域。
+- 之後要換成自己的網域，每台機器的 agent 都要重新接一次。打算長期用的話，建議一開始就用自己的網域。
 
 ## 自己裝
 
