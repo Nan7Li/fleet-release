@@ -77,8 +77,21 @@ curl -fsSL https://你的域名/install.sh | sh
 
 `/mcp` 连接方式、`/auto` 限时免审批、`/off` 结束免审批、`/learn` 开关线路自动测试、`/lockdown` 紧急锁定、`/unlock` 解除
 
+## 手机遗失
+
+登录面板、授权 AI、改绑 Telegram 都要你在 Telegram 按同意，所以光有主密钥接管不了。进不去原本的 Telegram 账号时：
+
+1. 到 Cloudflare 后台打开这个 Worker → Settings → Variables and Secrets，添加 `RECOVERY_MODE`，值填 `on`（类型选 Secret），按 Deploy。
+2. 登录面板，绑定新的 Telegram 账号。
+3. **立刻删掉 `RECOVERY_MODE`。** 开着的时候，只要有主密钥就能登录。
+
+请替 Cloudflare 账号开启两步骤验证：控制那个账号的人就能控制 fleet。
+
 ## 安全须知
 
+- 怀疑主密钥外流时，到 Cloudflare 后台换掉 `MCP_TOKEN`，所有面板与 OAuth 登录会立刻失效。
+- 超过 90 天没用的 agent 密钥会自动停用。
+- 太长的批准会附上全文文件，请看完再批准；看不见的字元会显示成 `⟨U+202E⟩` 这样。
 - agent 以 root 执行，拿到主密钥的人等于能发出操作。请妥善保管，平常只用面板发的密钥。
 - 判断哪些操作免审批、隐藏输出里的密码，靠的是文本比对，不是沙箱。批准前请看清楚内容。
 - 不要把密码或私钥写进机器信息。

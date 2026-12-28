@@ -15,6 +15,7 @@ The user only has to say "deploy fleet for me"; you do the rest. fleet is an MCP
 - Do not edit `lang/` or `schema.sql`, and do not deploy in any other way.
 - Do not edit `wrangler.local.jsonc` or remove the cron trigger to get past an error: without it there are no alerts or scheduled inventory. If the account has none left, follow the message from `setup.sh` and let the user choose.
 - On errors, follow the message from `setup.sh`, fix the cause and run it again; it continues where it stopped. Do not delete Cloudflare resources or `wrangler.local.jsonc` on your own.
+- Never set `RECOVERY_MODE` yourself. It turns off the Telegram confirmation for sign-in and exists only for a user who lost access to Telegram; see "Lost your phone" in README.
 - If the folder has a `master-key.txt`, do not read it.
 
 ## Deploy
@@ -36,7 +37,7 @@ The user only has to say "deploy fleet for me"; you do the rest. fleet is an MCP
    - `MCP_TOKEN`: a master key generated in their password manager, at least 24 characters, kept safe
 7. **Connect Telegram**: ask them to open the panel address shown at the end of `setup.sh`, sign in with `MCP_TOKEN`, press "Connect Telegram" (zh-CN: 绑定 Telegram, zh-TW: 綁定 Telegram), then press "Start" in the bot. If it says Telegram cannot find the address yet, wait a few minutes and press again.
 8. **Connect yourself**: the MCP URL is `https://<domain>/mcp` (Streamable HTTP). Pick what fits you:
-   - Clients with OAuth (claude.ai and most cloud AIs): add a custom connector or MCP server with just the URL, and ask the user to enter the master key on the sign-in page. They can also choose read-only there. For manual setup, the endpoints are listed at `https://<domain>/.well-known/oauth-authorization-server`; dynamic client registration is supported.
+   - Clients with OAuth (claude.ai and most cloud AIs): add a custom connector or MCP server with just the URL, and ask the user to enter the master key on the sign-in page. They can also choose read-only there, and must then allow the sign-in in Telegram and press Continue. For manual setup, the endpoints are listed at `https://<domain>/.well-known/oauth-authorization-server`; dynamic client registration is supported.
    - Clients that only take a key header (Codex, Gemini CLI and others): ask the user to create a key for you in the panel and enter it themselves using the settings on that page, without pasting it to you.
    - You usually need a new conversation before the fleet tools appear.
 9. **Finish**:

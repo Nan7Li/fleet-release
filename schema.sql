@@ -178,6 +178,13 @@ CREATE TABLE IF NOT EXISTS login_codes (
   tries       INTEGER NOT NULL DEFAULT 0,
   used        INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS login_asks (
+  hash        TEXT PRIMARY KEY,
+  nonce       TEXT NOT NULL UNIQUE,
+  what        TEXT NOT NULL,
+  state       INTEGER NOT NULL DEFAULT 0,
+  created_at  INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS sessions (
   hash        TEXT PRIMARY KEY,
   expires_at  INTEGER NOT NULL

@@ -77,8 +77,21 @@ curl -fsSL https://your-domain/install.sh | sh
 
 `/mcp` how to connect, `/auto` timed auto-approval, `/off` end auto-approval, `/learn` automatic link tests on or off, `/lockdown` emergency lockdown, `/unlock` lift it
 
+## Lost your phone
+
+Signing in to the panel, authorizing an AI and changing the Telegram account all need your confirmation in Telegram, so a leaked master key is not enough to take over. If you cannot access the old Telegram account:
+
+1. In the Cloudflare dashboard, open the Worker → Settings → Variables and Secrets, add `RECOVERY_MODE` = `on` (type Secret) and press Deploy.
+2. Sign in to the panel and connect the new Telegram account.
+3. **Delete `RECOVERY_MODE` right away.** While it is on, the master key alone is enough.
+
+Turn on two-factor authentication for your Cloudflare account: whoever controls it controls fleet.
+
 ## Security notes
 
+- If you suspect the master key leaked, replace `MCP_TOKEN` in the Cloudflare dashboard. All panel and OAuth sign-ins end at once.
+- Agent keys unused for 90 days are disabled automatically.
+- Long approval requests come with the full text as a file. Read it before you approve; hidden characters are shown like `⟨U+202E⟩`.
 - The agent runs as root, so anyone with the master key can send operations. Keep it safe and use panel keys day to day.
 - Deciding what needs no approval and masking passwords in output rely on text matching, not a sandbox. Read each request before you approve it.
 - Do not write passwords or private keys into machine records.
