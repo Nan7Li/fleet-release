@@ -10,7 +10,7 @@
 
 ## 規則
 
-- 不要請使用者把 bot token、主密鑰或任何密碼貼到對話裡，也不要替他產生主密鑰。
+- 不要請使用者把 bot token、主密鑰或任何密碼貼到對話裡，也不要替他產生主密鑰。他還是貼了的話，提醒他那把已外流，裝完要換掉。
 - 不要修改 `worker/`、`public/`、`schema.sql`，不要改用別的部署方式。
 - 不要改 `wrangler.local.jsonc` 或拿掉 cron 來繞過錯誤：沒有 cron 就沒有告警與盤點。額度不夠時照 `setup.sh` 的提示，讓使用者選。
 - 出錯時照 `setup.sh` 的訊息處理，排除後重跑，它會接著做。不要自行刪除 Cloudflare 上的資源，也不要刪 `wrangler.local.jsonc`。
@@ -34,7 +34,10 @@
    - `TG_BOT_TOKEN`：剛才的 token
    - `MCP_TOKEN`：他用密碼管理器產生的主密鑰，至少 24 個字，要存好
 7. **綁定**：請他打開 `setup.sh` 最後顯示的面板網址，用 `MCP_TOKEN` 登入，按「綁定 Telegram」，再按 bot 的「開始」。顯示 Telegram 還查不到網址時，等幾分鐘再按一次。
-8. **接上你自己**：請他在面板替你產生一把密鑰，照頁面顯示的設定自己接上（密鑰不要貼給你）。claude.ai 則新增自訂連接器 `https://<網域>/mcp`，用主密鑰登入。接好後要重開一個對話，才看得到 fleet 的工具。
+8. **接上你自己**：MCP 網址是 `https://<網域>/mcp`（Streamable HTTP）。依你的類型選一種：
+   - 支援 OAuth 的（claude.ai、多數雲端 AI）：新增自訂連接器或 MCP 伺服器，只填網址，請他在跳出的登入頁輸入主密鑰。需要手動設定時，端點列在 `https://<網域>/.well-known/oauth-authorization-server`，支援自動註冊客戶端。
+   - 只能填密鑰標頭的（Codex、Gemini CLI 等）：請他在面板替你產生一把密鑰，照頁面顯示的設定自己填，不要貼給你。
+   - 接好後通常要重開一個對話，才看得到 fleet 的工具。
 9. **收尾**：請他保存 `wrangler.local.jsonc`，更新時要用，裡面沒有密鑰。你跑在雲端時，執行 `npx --yes wrangler@4 logout`，不要留著他的登入。最後告訴他，下次可以說「幫我把一台機器加進 fleet」。
 
 ## 加入機器

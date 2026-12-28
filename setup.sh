@@ -20,6 +20,7 @@ command -v node >/dev/null && command -v curl >/dev/null || die "需要 Node.js 
 # 只讀認得的欄位，不執行檔案內容
 FLEET_NAME= FLEET_DOMAIN= TG_BOT_TOKEN= FLEET_SECRETS= FLEET_CRON=
 if [ -f setup.env ]; then
+  chmod 600 setup.env # 裡面可能有 bot token
   while IFS='=' read -r k v || [ -n "$k" ]; do
     v=${v%$'\r'}; v=${v#\"}; v=${v%\"}
     case $k in
@@ -108,6 +109,9 @@ if [ "$MODE" = check ]; then
 fi
 
 [ -s "$CONF" ] || { cp wrangler.template.jsonc "$CONF"; put __NAME__ "$FLEET_NAME"
+  # 限流編號整個帳號共用，每套各取一組，才不會和另一套 fleet 算在一起
+  BASE=$(node -p 'require("crypto").randomInt(1000, 200000000)')
+  for i in 1 2 3 4; do put "\"710$i\"" "\"$BASE$i\""; done
   if [ -n "$FLEET_DOMAIN" ]; then put __DOMAIN__ "$FLEET_DOMAIN"
   else put '"workers_dev": false' '"workers_dev": true'; put '  "routes": [{ "pattern": "__DOMAIN__", "custom_domain": true }],
 ' ''; fi
