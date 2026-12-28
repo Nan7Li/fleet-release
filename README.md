@@ -22,22 +22,36 @@
 - 安裝用的電腦：macOS、Linux 或 WSL，有 Node.js 22 以上
 - 被管理的機器：x86_64 Linux，用 systemd 或 OpenRC（Debian、Ubuntu、Alpine 等）。目前不支援 ARM
 
-## 安裝
+## 讓 AI 幫你裝
+
+在 Claude Code、Codex 這類能執行指令的 AI 工具裡貼上：
+
+```
+幫我安裝 https://github.com/Nan7Li/fleet-release
+先 git clone 下來，讀 AGENTS.md，照裡面的步驟做。
+```
+
+你只要做三件事：填 `setup.env`、在瀏覽器登入 Cloudflare、同意安裝。**密鑰只填在檔案裡，不要貼到對話。** 網頁版聊天機器人不能在你的電腦上執行指令，不適用。
+
+## 自己裝
 
 ```sh
+git clone https://github.com/Nan7Li/fleet-release && cd fleet-release
 npx wrangler login
 ./setup.sh
 ```
 
-照提示填網域與 Telegram 資料，最後會顯示主密鑰，**只顯示一次**。
+照提示填就好，中途失敗可以直接重跑。主密鑰會存在 `master-key.txt`，請存進密碼管理器後刪掉那個檔案。
 
-接著打開 `https://你的網域/panel`，用主密鑰登入，替每個 AI 各產生一把密鑰，頁面會給填好的設定。claude.ai 則是新增自訂連接器，填 `https://你的網域/mcp`。
+## 接上 AI
+
+打開 `https://你的網域/panel`，用主密鑰登入，替每個 AI 各產生一把密鑰，頁面會給填好的設定。claude.ai 則是新增自訂連接器，填 `https://你的網域/mcp`。
 
 接好後對 AI 說：「幫我把一台新機器加進 fleet」，它會給你一行指令，貼到機器上用 root 執行。
 
 ## 更新
 
-下載新版檔案，保留原本的 `wrangler.local.jsonc`，執行 `./setup.sh update`。機器上的 agent 用這行更新：
+在原本的資料夾執行 `git pull`，再執行 `./setup.sh update`（要保留 `wrangler.local.jsonc`）。機器上的 agent 用這行更新：
 
 ```sh
 curl -fsSL https://你的網域/install.sh | sh

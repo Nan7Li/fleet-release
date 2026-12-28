@@ -1,68 +1,133 @@
 #!/usr/bin/env bash
-# fleet 安裝與更新。需要 Node.js 22 以上、curl，以及已執行過 wrangler login。
-#   ./setup.sh           第一次安裝
+# fleet 安裝與更新。需要 Node.js 22 以上、curl，以及已執行過 npx wrangler login。
+#   ./setup.sh check     只檢查，不建立任何東西
+#   ./setup.sh           安裝；中途失敗可以直接重跑，會從斷掉的地方接著做
 #   ./setup.sh update    換成新版檔案後更新，不碰密鑰與資料
+# 設定寫在 setup.env（範本 setup.env.example）；沒寫的，在終端機裡會逐項詢問。
 set -euo pipefail
 cd "$(dirname "$0")"
+umask 077
 die() { echo "錯誤：$*" >&2; exit 1; }
 wr() { npx --yes wrangler@4 "$@"; }
-CONF=wrangler.local.jsonc
+CONF=wrangler.local.jsonc KEYFILE=master-key.txt
+MODE=${1:-install}
+case $MODE in install|check|update) ;; *) die "不認得的參數：$MODE";; esac
 command -v node >/dev/null && command -v curl >/dev/null || die "需要 Node.js 與 curl"
+[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || die "Node.js 要 22 以上"
 
+# 只讀認得的欄位，不執行檔案內容
+FLEET_NAME= FLEET_DOMAIN= TG_BOT_TOKEN= TG_CHAT_ID=
+if [ -f setup.env ]; then
+  while IFS='=' read -r k v || [ -n "$k" ]; do
+    v=${v%$'\r'}; v=${v#\"}; v=${v%\"}
+    case $k in
+      FLEET_NAME|FLEET_DOMAIN|TG_BOT_TOKEN|TG_CHAT_ID) printf -v "$k" %s "$v";;
+      CLOUDFLARE_ACCOUNT_ID) [ -z "$v" ] || export CLOUDFLARE_ACCOUNT_ID=$v;;
+    esac
+  done < setup.env
+fi
+
+put() { # 把 CONF 裡的佔位符換成值
+  F=$CONF K=$1 V=$2 node -e 'const fs=require("fs"),e=process.env;fs.writeFileSync(e.F,fs.readFileSync(e.F,"utf8").split(e.K).join(e.V))'
+}
+field() { sed -n "$1" "$CONF" | head -1; }
 release() {
-  local name; name=$(sed -n 's/^  "name": "\(.*\)",$/\1/p' "$CONF")
-  wr d1 execute "$name" --remote --yes --file schema.sql -c "$CONF"
+  wr d1 execute "$FLEET_NAME" --remote --yes --file schema.sql -c "$CONF"
   wr deploy -c "$CONF"
 }
+# 有簽章金鑰 = 裝完了。查不到要停下來，不能當成沒裝：換掉金鑰會讓所有機器斷線
+installed() {
+  local list; list=$(wr secret list -c "$CONF" 2>&1) || {
+    case $list in *10007*|*"does not exist"*|*"not found"*) return 1;; esac
+    die "查不到目前的安裝狀態，稍後再試：$list"
+  }
+  case $list in *SIGNING_KEY*) return 0;; *) return 1;; esac
+}
 
-if [ "${1:-}" = update ]; then
+if [ -s "$CONF" ]; then
+  FLEET_NAME=$(field 's/^  "name": "\(.*\)",$/\1/p')
+  FLEET_DOMAIN=$(field 's|.*"PUBLIC_URL": "https://\(.*\)".*|\1|p')
+fi
+if [ "$MODE" = update ]; then
   [ -s "$CONF" ] || die "找不到 $CONF，請把安裝時產生的檔案放回這個資料夾"
   release; echo "更新完成"; exit
 fi
-[ -z "${1:-}" ] || die "不認得的參數：$1"
-[ ! -e "$CONF" ] || die "$CONF 已存在。更新請用 ./setup.sh update；重新安裝會換掉簽章金鑰，所有機器都會斷線"
 
-wr whoami >/dev/null || die "請先執行 npx wrangler login"
-read -rp "Worker 名稱 [fleet]：" NAME; NAME=${NAME:-fleet}
-[[ $NAME =~ ^[a-z0-9][a-z0-9-]{0,50}$ ]] || die "名稱只能用小寫英數與 -"
-read -rp "網域（已在你的 Cloudflare 帳號，如 fleet.example.com）：" DOMAIN
-[[ $DOMAIN =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || die "網域格式錯誤"
-echo "請用專用的 Telegram bot（找 @BotFather 建立），並先對它傳一則訊息"
-read -rsp "Bot token：" TG_BOT_TOKEN; echo
-[[ $TG_BOT_TOKEN =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die "bot token 格式錯誤"
-read -rp "你的 Telegram 數字 ID（可問 @userinfobot）：" TG_CHAT_ID
-[[ $TG_CHAT_ID =~ ^[0-9]+$ ]] || die "要是數字"
+ask() { # 變數名、說明、預設值、是否隱藏
+  [ -z "${!1}" ] || return 0
+  if [ -t 0 ]; then
+    local a; if [ -n "${4:-}" ]; then read -rsp "$2：" a; echo; else read -rp "$2${3:+ [$3]}：" a; fi
+    printf -v "$1" %s "${a:-$3}"
+  elif [ -n "$3" ]; then printf -v "$1" %s "$3"
+  else MISSING="${MISSING:-} $1"; fi
+}
+MISSING=
+ask FLEET_NAME "Worker 名稱" fleet
+ask FLEET_DOMAIN "網域（已在你的 Cloudflare 帳號，如 fleet.example.com）" ""
+ask TG_BOT_TOKEN "專用 Telegram bot 的 token（找 @BotFather 建立，並先對它傳一則訊息）" "" hide
+ask TG_CHAT_ID "你的 Telegram 數字 ID（可問 @userinfobot）" ""
+[ -z "$MISSING" ] || die "setup.env 還沒填：$MISSING"
+[[ $FLEET_NAME =~ ^[a-z0-9][a-z0-9-]{0,50}$ ]] || die "FLEET_NAME 只能用小寫英數與 -"
+[[ $FLEET_DOMAIN =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || die "FLEET_DOMAIN 格式錯誤，只填網域，不含 https://"
+[[ $TG_BOT_TOKEN =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die "TG_BOT_TOKEN 格式錯誤"
+[[ $TG_CHAT_ID =~ ^[0-9]+$ ]] || die "TG_CHAT_ID 要是數字"
 
+WHO=$(wr whoami 2>&1) || die "還沒登入 Cloudflare，請先執行 npx wrangler login"
+case $WHO in *"not authenticated"*) die "還沒登入 Cloudflare，請先執行 npx wrangler login";; esac
 # token 走 stdin，不出現在行程參數裡
 tg() { printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TG_BOT_TOKEN" "$1" | curl -fsS -m 20 -K - "${@:2}"; }
-hook=$(tg getWebhookInfo | node -pe 'JSON.parse(require("fs").readFileSync(0)).result.url') || die "bot token 無效"
-[ -z "$hook" ] || [ "$hook" = "https://$DOMAIN/tg/webhook" ] || die "這個 bot 已有別的 webhook，請換一個專用 bot"
-tg sendMessage -d "chat_id=$TG_CHAT_ID" -d "text=fleet 正在安裝" >/dev/null || die "傳不到你的 Telegram，請先對 bot 傳一則訊息"
+HOOKED=$(tg getWebhookInfo | node -pe 'JSON.parse(require("fs").readFileSync(0)).result.url') || die "TG_BOT_TOKEN 無效，或連不到 Telegram"
+[ -z "$HOOKED" ] || [ "$HOOKED" = "https://$FLEET_DOMAIN/tg/webhook" ] || die "這個 bot 已有別的 webhook，請換一個專用 bot"
+tg getChat -d "chat_id=$TG_CHAT_ID" >/dev/null || die "bot 找不到你，請先在 Telegram 對它傳一則訊息，並確認 TG_CHAT_ID"
+if [ ! -s "$CONF" ]; then
+  if wr deployments list --name "$FLEET_NAME" >/dev/null 2>&1; then die "帳號裡已有名為 $FLEET_NAME 的 Worker，為避免蓋掉它，請換 FLEET_NAME"; fi
+elif installed; then
+  die "已經安裝過了。更新請用 ./setup.sh update"
+fi
+if [ "$MODE" = check ]; then
+  echo "檢查通過。將安裝 Worker「$FLEET_NAME」到 https://$FLEET_DOMAIN，並建立同名 D1 與 KV「$FLEET_NAME-oauth」"
+  exit
+fi
 
-echo "建立 D1 與 KV…"
-D1_ID=$(wr d1 create "$NAME" | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' | head -1) || true
-[ -n "$D1_ID" ] || die "建立 D1 失敗；若已有同名資料庫，請換一個名稱"
-KV_ID=$(wr kv namespace create "$NAME-oauth" | grep -oE '\b[0-9a-f]{32}\b' | head -1) || true
-[ -n "$KV_ID" ] || die "建立 KV 失敗；剛建立的 D1「$NAME」請到 Cloudflare 後台刪除後再試"
-sed "s/__NAME__/$NAME/g; s/__DOMAIN__/$DOMAIN/g; s/__D1_ID__/$D1_ID/; s/__KV_ID__/$KV_ID/" wrangler.jsonc > "$CONF"
+[ -s "$CONF" ] || { cp wrangler.jsonc "$CONF"; put __NAME__ "$FLEET_NAME"; put __DOMAIN__ "$FLEET_DOMAIN"; }
+if grep -q __D1_ID__ "$CONF"; then
+  echo "建立 D1…"
+  OUT=$(wr d1 create "$FLEET_NAME" 2>&1) || die "建立 D1 失敗：$OUT"
+  ID=$(grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' <<<"$OUT" | head -1) || true
+  [ -n "$ID" ] || die "看不懂 D1 的回應：$OUT"
+  put __D1_ID__ "$ID"
+fi
+if grep -q __KV_ID__ "$CONF"; then
+  echo "建立 KV…"
+  OUT=$(wr kv namespace create "$FLEET_NAME-oauth" 2>&1) || die "建立 KV 失敗：$OUT"
+  ID=$(grep -oE '[0-9a-f]{32}' <<<"$OUT" | head -1) || true
+  [ -n "$ID" ] || die "看不懂 KV 的回應：$OUT"
+  put __KV_ID__ "$ID"
+fi
 release
 
-KEY=$(node -pe 'require("crypto").randomBytes(32).toString("hex")')
-HOOK=$(node -pe 'require("crypto").randomBytes(32).toString("hex")')
-KEY=$KEY HOOK=$HOOK T=$TG_BOT_TOKEN C=$TG_CHAT_ID node -e '
-  const c = require("crypto"), e = process.env;
+rand() { node -pe 'require("crypto").randomBytes(32).toString("hex")'; }
+[ -s "$KEYFILE" ] || rand > "$KEYFILE"
+HOOK=$(rand)
+tg setWebhook -d "url=https://$FLEET_DOMAIN/tg/webhook" -d "secret_token=$HOOK" -d 'allowed_updates=["callback_query","message"]' >/dev/null
+# 密鑰最後一次寫入：寫成功就代表裝完
+HOOK=$HOOK T=$TG_BOT_TOKEN C=$TG_CHAT_ID F=$KEYFILE node -e '
+  const c = require("crypto"), e = process.env, key = require("fs").readFileSync(e.F, "utf8").trim();
   const signing = c.generateKeyPairSync("ed25519").privateKey.export({ format: "der", type: "pkcs8" }).toString("base64");
-  process.stdout.write(JSON.stringify({ MCP_TOKEN_SHA256: c.createHash("sha256").update(e.KEY).digest("hex"), SIGNING_KEY: signing, TG_BOT_TOKEN: e.T, TG_CHAT_ID: e.C, TG_WEBHOOK_SECRET: e.HOOK }));
+  process.stdout.write(JSON.stringify({ MCP_TOKEN_SHA256: c.createHash("sha256").update(key).digest("hex"), SIGNING_KEY: signing, TG_BOT_TOKEN: e.T, TG_CHAT_ID: e.C, TG_WEBHOOK_SECRET: e.HOOK }));
 ' | wr secret bulk -c "$CONF"
-tg setWebhook -d "url=https://$DOMAIN/tg/webhook" -d "secret_token=$HOOK" -d 'allowed_updates=["callback_query","message"]' >/dev/null
+tg sendMessage -d "chat_id=$TG_CHAT_ID" --data-urlencode "text=fleet 已安裝，之後的核准與告警會傳到這裡" >/dev/null || true
 
+echo "等網域生效…"
+UP=
+for _ in $(seq 18); do
+  if curl -fsS -m 8 "https://$FLEET_DOMAIN/healthz" >/dev/null 2>&1; then UP=1; break; fi
+  sleep 10
+done
+[ -n "$UP" ] && echo "安裝完成，網站已可連線" || echo "已部署，但網域還連不上。憑證可能要再等幾分鐘，之後打開 https://$FLEET_DOMAIN/healthz 確認"
 cat <<END
 
-安裝完成（網域憑證可能要等幾分鐘）
-
-面板：https://$DOMAIN/panel
-主密鑰：$KEY
-
-主密鑰只顯示這一次，請存進密碼管理器。用它登入面板，再替每個 AI 各產生一把密鑰。
+面板：https://$FLEET_DOMAIN/panel
+主密鑰在這個資料夾的 $KEYFILE。請使用者自己打開，存進密碼管理器後刪掉那個檔案，setup.env 也可以刪。
 請保留 $CONF，更新時要用。
 END
