@@ -18,12 +18,12 @@ command -v node >/dev/null && command -v curl >/dev/null || die "需要 Node.js 
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || die "Node.js 要 22 以上"
 
 # 只讀認得的欄位，不執行檔案內容
-FLEET_NAME= FLEET_DOMAIN= TG_BOT_TOKEN= FLEET_SECRETS=
+FLEET_NAME= FLEET_DOMAIN= TG_BOT_TOKEN= FLEET_SECRETS= FLEET_CRON=
 if [ -f setup.env ]; then
   while IFS='=' read -r k v || [ -n "$k" ]; do
     v=${v%$'\r'}; v=${v#\"}; v=${v%\"}
     case $k in
-      FLEET_NAME|FLEET_DOMAIN|TG_BOT_TOKEN|FLEET_SECRETS) printf -v "$k" %s "$v";;
+      FLEET_NAME|FLEET_DOMAIN|TG_BOT_TOKEN|FLEET_SECRETS|FLEET_CRON) printf -v "$k" %s "$v";;
       CLOUDFLARE_ACCOUNT_ID) [ -z "$v" ] || export CLOUDFLARE_ACCOUNT_ID=$v;;
     esac
   done < setup.env
@@ -35,7 +35,16 @@ put() { # 把 CONF 裡的佔位符換成值
 field() { sed -n "$1" "$CONF" | head -1; }
 release() {
   wr d1 execute "$FLEET_NAME" --remote --yes --file schema.sql -c "$CONF"
-  wr deploy -c "$CONF" 2>&1 | tee "$CONF.log" || die "部署失敗。沒有自己的網域時，請先到 Cloudflare 後台打開一次 Workers 頁面，讓它建立 workers.dev 網址，再重跑"
+  local crons='["*/5 * * * *"]'; [ "$FLEET_CRON" != off ] || crons='[]'
+  F=$CONF V=$crons node -e '
+    const fs = require("fs"), e = process.env, s = fs.readFileSync(e.F, "utf8"), re = /"crons": *\[[^\]]*\]/;
+    if (!re.test(s)) { console.error("錯誤：" + e.F + " 少了 triggers 設定，請照 wrangler.template.jsonc 補回"); process.exit(1); }
+    fs.writeFileSync(e.F, s.replace(re, () => "\"crons\": " + e.V));'
+  wr deploy -c "$CONF" 2>&1 | tee "$CONF.log" && return
+  if grep -qiE '(limit|exceed|maximum).*cron|cron.*(limit|exceed|maximum)' "$CONF.log"; then
+    die "這個 Cloudflare 帳號的 cron 排程已用完。請使用者選一個：到後台刪掉不用的 cron（或升級付費方案）再重跑；或在 setup.env 寫 FLEET_CRON=off 先裝，但離線與到期告警、定時盤點、線路自動測試都不會運作"
+  fi
+  die "部署失敗。沒有自己的網域時，請先到 Cloudflare 後台打開一次 Workers 頁面，讓它建立 workers.dev 網址，再重跑"
 }
 # 有簽章金鑰 = 裝完了。查不到要停下來，不能當成沒裝：換掉金鑰會讓所有機器斷線
 installed() {
@@ -70,6 +79,7 @@ if [ -t 0 ] && [ ! -s "$CONF" ] && [ -z "$FLEET_DOMAIN" ]; then
   read -rp "網域（已在你的 Cloudflare 帳號，如 fleet.example.com；沒有就按 Enter，用免費的 workers.dev）：" FLEET_DOMAIN
 fi
 case $FLEET_SECRETS in ""|dashboard) ;; *) die "FLEET_SECRETS 只能留空或填 dashboard";; esac
+case $FLEET_CRON in ""|off) ;; *) die "FLEET_CRON 只能留空或填 off";; esac
 DASH=; [ -z "$FLEET_SECRETS" ] || DASH=1
 [ -z "$DASH" ] || [ -z "$TG_BOT_TOKEN" ] || die "FLEET_SECRETS=dashboard 時不要在 setup.env 填 TG_BOT_TOKEN，請移除"
 [ -n "$DASH" ] || ask TG_BOT_TOKEN "專用 Telegram bot 的 token（找 @BotFather 建立）" "" hide
@@ -128,10 +138,8 @@ rm -f "$CONF.log"
 
 rand() { node -pe 'require("crypto").randomBytes(32).toString("hex")'; }
 HOOK=$(rand)
-if [ -z "$DASH" ]; then
-[ -s "$KEYFILE" ] || rand > "$KEYFILE"
-tg setWebhook -d "url=https://$FLEET_DOMAIN/tg/webhook" -d "secret_token=$HOOK" -d 'allowed_updates=["callback_query","message"]' >/dev/null
-fi
+[ -n "$DASH" ] || [ -s "$KEYFILE" ] || rand > "$KEYFILE"
+# webhook 不在這裡設：新網址 Telegram 常常還查不到。使用者在面板按「綁定 Telegram」時才接
 # 密鑰最後一次寫入：寫成功就代表裝完
 HOOK=$HOOK T=$TG_BOT_TOKEN F=$KEYFILE D=$DASH node -e '
   const c = require("crypto"), e = process.env;
@@ -140,6 +148,7 @@ HOOK=$HOOK T=$TG_BOT_TOKEN F=$KEYFILE D=$DASH node -e '
   process.stdout.write(JSON.stringify({ ...own, SIGNING_KEY: signing, TG_WEBHOOK_SECRET: e.HOOK }));
 ' | wr secret bulk -c "$CONF"
 
+[ "$FLEET_CRON" != off ] || echo "注意：沒有排程，離線與到期告警、定時盤點、線路自動測試都不會運作。有額度後把 setup.env 的 FLEET_CRON 清空，再跑 ./setup.sh update"
 echo "等網域生效…"
 UP=
 for _ in $(seq 18); do
