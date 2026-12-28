@@ -1,4 +1,5 @@
 wrangler.local.jsonc
+wrangler.local.jsonc.log
 setup.env
 master-key.txt
 .wrangler/

@@ -1,17 +1,17 @@
 {
   "name": "__NAME__",
-  "main": "worker/index.js",
+  "main": "lang/en/worker.js",
   "no_bundle": true,
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
   "d1_databases": [{ "binding": "DB", "database_name": "__NAME__", "database_id": "__D1_ID__" }],
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "__KV_ID__" }],
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./lang/en/public" },
   "triggers": { "crons": ["*/5 * * * *"] },
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "__DOMAIN__", "custom_domain": true }],
-  // 每 60 秒的上限。namespace_id 由 setup.sh 換成隨機編號，避免和帳號裡別的 Worker 共用計數
+  // Limits per 60 seconds. setup.sh replaces namespace_id with random numbers so counters are not shared with other Workers
   "ratelimits": [
     { "name": "RL_IP", "namespace_id": "7101", "simple": { "limit": 800, "period": 60 } },
     { "name": "RL_AGENT", "namespace_id": "7102", "simple": { "limit": 400, "period": 60 } },

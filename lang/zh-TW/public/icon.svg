@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>fleet</title>
+  <rect width="64" height="64" rx="15" fill="#17507f"/>
+  <g stroke-width="3" stroke-linejoin="round">
+    <g fill="#a9d2ee" stroke="#a9d2ee">
+      <path d="M9 9 24 16 9 23 12.5 16Z"/>
+      <path d="M9 41 24 48 9 55 12.5 48Z"/>
+    </g>
+    <path d="M25 20 56 32 25 44 31 32Z" fill="#ffc04d" stroke="#ffc04d"/>
+  </g>
+</svg>

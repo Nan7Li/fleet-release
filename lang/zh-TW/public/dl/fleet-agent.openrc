@@ -1,0 +1,21 @@
+#!/sbin/openrc-run
+# Alpine 等 OpenRC 系統用；systemd 請用 fleet-agent.service
+name="fleet-agent"
+description="fleet-control 的被控端"
+supervisor="supervise-daemon"
+command="/usr/local/bin/fleet-agent"
+respawn_delay=5
+respawn_max=0
+output_log="/var/log/fleet-agent.log"
+error_log="/var/log/fleet-agent.log"
+
+depend() {
+	need net
+	after firewall
+}
+
+start_pre() {
+	set -a
+	. /etc/fleet-agent.env
+	set +a
+}

@@ -1,3 +1,25 @@
+fleet License
+Copyright (c) 2026 the fleet author. All rights reserved.
+
+This software is provided free of charge in compiled form. It is not open source.
+
+You may download and install it, and use it to manage machines that you own or are authorized to manage, for personal use or internal use within a company.
+
+Without the author's written permission, you may not:
+1. redistribute, resell or rent it, or offer it to third parties as a hosted service;
+2. distribute modified versions, or remove copyright or license notices;
+3. disassemble, decompile or reconstruct the source code, except where applicable law does not allow this restriction.
+
+Third-party components are provided under their own licenses, see THIRD_PARTY.txt, and are not subject to the restrictions above.
+
+This software is provided "as is", without warranty of any kind, express or implied. It runs commands on your machines with root permissions.
+To the maximum extent permitted by law, the author is not liable for any damage arising from the use of, or inability to use, this software.
+
+If the two versions differ, the Chinese version below prevails.
+兩種版本有出入時，以下方中文版為準。
+
+------------------------------------------------------------------------
+
 fleet 使用授權
 Copyright (c) 2026 fleet 作者。保留所有權利。
 

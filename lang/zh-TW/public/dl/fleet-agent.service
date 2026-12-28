@@ -1,0 +1,15 @@
+[Unit]
+Description=fleet-agent（Cloudflare fleet-control 的被控端）
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/fleet-agent.env
+ExecStart=/usr/local/bin/fleet-agent
+Restart=always
+RestartSec=5
+# 要能改系統設定所以用 root；若只想給有限權限，改成專用帳號並配 sudoers
+User=root
+
+[Install]
+WantedBy=multi-user.target
