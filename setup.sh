@@ -18,12 +18,12 @@ command -v node >/dev/null && command -v curl >/dev/null || die "需要 Node.js 
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || die "Node.js 要 22 以上"
 
 # 只讀認得的欄位，不執行檔案內容
-FLEET_NAME= FLEET_DOMAIN= TG_BOT_TOKEN= TG_CHAT_ID= FLEET_SECRETS=
+FLEET_NAME= FLEET_DOMAIN= TG_BOT_TOKEN= FLEET_SECRETS=
 if [ -f setup.env ]; then
   while IFS='=' read -r k v || [ -n "$k" ]; do
     v=${v%$'\r'}; v=${v#\"}; v=${v%\"}
     case $k in
-      FLEET_NAME|FLEET_DOMAIN|TG_BOT_TOKEN|TG_CHAT_ID|FLEET_SECRETS) printf -v "$k" %s "$v";;
+      FLEET_NAME|FLEET_DOMAIN|TG_BOT_TOKEN|FLEET_SECRETS) printf -v "$k" %s "$v";;
       CLOUDFLARE_ACCOUNT_ID) [ -z "$v" ] || export CLOUDFLARE_ACCOUNT_ID=$v;;
     esac
   done < setup.env
@@ -72,13 +72,11 @@ fi
 case $FLEET_SECRETS in ""|dashboard) ;; *) die "FLEET_SECRETS 只能留空或填 dashboard";; esac
 DASH=; [ -z "$FLEET_SECRETS" ] || DASH=1
 [ -z "$DASH" ] || [ -z "$TG_BOT_TOKEN" ] || die "FLEET_SECRETS=dashboard 時不要在 setup.env 填 TG_BOT_TOKEN，請移除"
-[ -n "$DASH" ] || ask TG_BOT_TOKEN "專用 Telegram bot 的 token（找 @BotFather 建立，並先對它傳一則訊息）" "" hide
-ask TG_CHAT_ID "你的 Telegram 數字 ID（可問 @userinfobot）" ""
+[ -n "$DASH" ] || ask TG_BOT_TOKEN "專用 Telegram bot 的 token（找 @BotFather 建立）" "" hide
 [ -z "$MISSING" ] || die "setup.env 還沒填：$MISSING"
 [[ $FLEET_NAME =~ ^[a-z0-9][a-z0-9-]{0,50}$ ]] || die "FLEET_NAME 只能用小寫英數與 -"
 [ -z "$FLEET_DOMAIN" ] || [[ $FLEET_DOMAIN =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || die "FLEET_DOMAIN 格式錯誤，只填網域，不含 https://"
 [ -n "$DASH" ] || [[ $TG_BOT_TOKEN =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] || die "TG_BOT_TOKEN 格式錯誤"
-[[ $TG_CHAT_ID =~ ^[0-9]+$ ]] || die "TG_CHAT_ID 要是數字"
 
 WHO=$(wr whoami 2>&1) || die "還沒登入 Cloudflare，請先執行 npx wrangler login"
 case $WHO in *"not authenticated"*) die "還沒登入 Cloudflare，請先執行 npx wrangler login";; esac
@@ -87,7 +85,6 @@ tg() { printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TG_BOT_TOKEN" "$1"
 if [ -z "$DASH" ]; then
 HOOKED=$(tg getWebhookInfo | node -pe 'JSON.parse(require("fs").readFileSync(0)).result.url') || die "TG_BOT_TOKEN 無效，或連不到 Telegram"
 [ -z "$HOOKED" ] || [ "$HOOKED" = "https://$FLEET_DOMAIN/tg/webhook" ] || die "這個 bot 已有別的 webhook，請換一個專用 bot"
-tg getChat -d "chat_id=$TG_CHAT_ID" >/dev/null || die "bot 找不到你，請先在 Telegram 對它傳一則訊息，並確認 TG_CHAT_ID"
 fi
 if [ ! -s "$CONF" ]; then
   if wr deployments list --name "$FLEET_NAME" >/dev/null 2>&1; then die "帳號裡已有名為 $FLEET_NAME 的 Worker，為避免蓋掉它，請換 FLEET_NAME"; fi
@@ -136,13 +133,12 @@ if [ -z "$DASH" ]; then
 tg setWebhook -d "url=https://$FLEET_DOMAIN/tg/webhook" -d "secret_token=$HOOK" -d 'allowed_updates=["callback_query","message"]' >/dev/null
 fi
 # 密鑰最後一次寫入：寫成功就代表裝完
-HOOK=$HOOK T=$TG_BOT_TOKEN C=$TG_CHAT_ID F=$KEYFILE D=$DASH node -e '
+HOOK=$HOOK T=$TG_BOT_TOKEN F=$KEYFILE D=$DASH node -e '
   const c = require("crypto"), e = process.env;
   const own = e.D ? {} : { MCP_TOKEN_SHA256: c.createHash("sha256").update(require("fs").readFileSync(e.F, "utf8").trim()).digest("hex"), TG_BOT_TOKEN: e.T };
   const signing = c.generateKeyPairSync("ed25519").privateKey.export({ format: "der", type: "pkcs8" }).toString("base64");
-  process.stdout.write(JSON.stringify({ ...own, SIGNING_KEY: signing, TG_CHAT_ID: e.C, TG_WEBHOOK_SECRET: e.HOOK }));
+  process.stdout.write(JSON.stringify({ ...own, SIGNING_KEY: signing, TG_WEBHOOK_SECRET: e.HOOK }));
 ' | wr secret bulk -c "$CONF"
-[ -n "$DASH" ] || tg sendMessage -d "chat_id=$TG_CHAT_ID" --data-urlencode "text=fleet 已安裝，之後的核准與告警會傳到這裡" >/dev/null || true
 
 echo "等網域生效…"
 UP=
@@ -156,18 +152,17 @@ if [ -n "$DASH" ]; then cat <<END
 還差最後一步，請使用者自己在瀏覽器做：
 1. 打開 https://dash.cloudflare.com → Workers & Pages → $FLEET_NAME → Settings → Variables and Secrets
 2. 新增兩個，類型都選 Secret，然後按 Deploy：
-   TG_BOT_TOKEN = 專用 Telegram bot 的 token（先對 bot 傳一則訊息）
+   TG_BOT_TOKEN = 專用 Telegram bot 的 token
    MCP_TOKEN    = 自己用密碼管理器產生的主密鑰，至少 24 個字，要存好
-3. 約 5 分鐘內 bot 會傳訊息說已接上。沒收到就檢查 token，以及這個 bot 是不是還接著別的服務
+3. 打開 https://$FLEET_DOMAIN/panel，用 MCP_TOKEN 登入，按「綁定 Telegram」，再按 bot 的「開始」
 
-面板：https://$FLEET_DOMAIN/panel，用 MCP_TOKEN 登入。
 請保留 $CONF，更新時要用；這台機器會被回收的話，請先把它交給使用者保存（裡面沒有密鑰）。
 END
 exit
 fi
 cat <<END
 
-面板：https://$FLEET_DOMAIN/panel
+接著打開 https://$FLEET_DOMAIN/panel，用主密鑰登入，按「綁定 Telegram」，再按 bot 的「開始」。沒綁定就不能核准操作。
 主密鑰在這個資料夾的 $KEYFILE。請使用者自己打開，存進密碼管理器後刪掉那個檔案，setup.env 也可以刪。
 請保留 $CONF，更新時要用。
 END

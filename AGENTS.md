@@ -19,9 +19,9 @@ fleet 裝在使用者自己的 Cloudflare 帳號，之後能以 root 操作他�
 ## 安裝
 
 1. 確認環境：macOS、Linux 或 WSL，有 bash、curl、Node.js 22 以上。
-2. 請使用者用 @BotFather 建立一個專用 Telegram bot，並先對它傳一則訊息。準備設定檔：`cp setup.env.example setup.env`。
+2. 請使用者用 @BotFather 建立一個專用 Telegram bot。準備設定檔：`cp setup.env.example setup.env`。
    - 本機：請使用者自己填好，範本裡有說明。
-   - 雲端：由你填 `FLEET_SECRETS=dashboard`、`TG_CHAT_ID`、`FLEET_DOMAIN`，這些不是密鑰，可以在對話裡問。`TG_BOT_TOKEN` 留空，不要向使用者要。
+   - 雲端：由你填 `FLEET_SECRETS=dashboard`、`FLEET_DOMAIN`，這些不是密鑰，可以在對話裡問。`TG_BOT_TOKEN` 留空，不要向使用者要。
    - 沒有網域可以把 `FLEET_DOMAIN` 留空，會用免費的 `workers.dev` 網址。使用者或他的機器在中國大陸時，先提醒他這種網址通常連不上，建議用自己的網域。
 3. 執行 `npx --yes wrangler@4 whoami`。沒登入的話：
    - 本機：請使用者執行 `npx wrangler login`，在瀏覽器按同意。
@@ -34,7 +34,7 @@ fleet 裝在使用者自己的 Cloudflare 帳號，之後能以 root 操作他�
 ## 裝完後，請使用者做
 
 1. 本機：自己打開 `master-key.txt`，存進密碼管理器，再刪掉該檔與 `setup.env`。雲端：主密鑰就是他在後台填的 `MCP_TOKEN`。
-2. 到 `https://<網域>/panel`（網址以 `setup.sh` 最後顯示的為準） 用主密鑰登入，替你產生一把專用密鑰，照頁面的設定接上。claude.ai 則新增自訂連接器 `https://<網域>/mcp`。
+2. 到 `https://<網域>/panel`（網址以 `setup.sh` 最後顯示的為準） 用主密鑰登入，先按「綁定 Telegram」再按 bot 的「開始」，然後替你產生一把專用密鑰，照頁面的設定接上。claude.ai 則新增自訂連接器 `https://<網域>/mcp`。
 3. 重新開一個對話。你會看到 fleet 的工具，先呼叫 `list_machines`。
 
 ## 加入機器

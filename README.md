@@ -52,7 +52,7 @@ npx wrangler login
 
 ## 接上 AI
 
-打開 `https://你的網域/panel`，用主密鑰登入，替每個 AI 各產生一把密鑰，頁面會給填好的設定。claude.ai 則是新增自訂連接器，填 `https://你的網域/mcp`。
+打開 `https://你的網域/panel`，用主密鑰登入。先按「綁定 Telegram」，再按 bot 的「開始」，之後核准與告警都會傳給你；然後替每個 AI 各產生一把密鑰，頁面會給填好的設定。claude.ai 則是新增自訂連接器，填 `https://你的網域/mcp`。
 
 接好後對 AI 說：「幫我把一台新機器加進 fleet」，它會給你一行指令，貼到機器上用 root 執行。
 
