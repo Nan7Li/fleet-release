@@ -33,7 +33,7 @@ AI 會做完大部分的事，需要你時會一步一步帶你：登入 Cloudfl
 
 - Cloudflare 帳號。網域可有可無，見下方「沒有網域」
 - 一個專用的 Telegram bot（找 @BotFather 建立）
-- 安裝用的電腦：macOS、Linux 或 WSL，有 Node.js 22 以上
+- 能執行指令的 AI：跑在你的電腦上（macOS、Linux 或 WSL），或跑在雲端都可以，要有 Node.js 22 以上
 - 被管理的機器：x86_64 Linux，用 systemd 或 OpenRC（Debian、Ubuntu、Alpine 等）。目前不支援 ARM
 
 ## 沒有網域

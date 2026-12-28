@@ -38,7 +38,10 @@
    - 支援 OAuth 的（claude.ai、多數雲端 AI）：新增自訂連接器或 MCP 伺服器，只填網址，請他在跳出的登入頁輸入主密鑰。需要手動設定時，端點列在 `https://<網域>/.well-known/oauth-authorization-server`，支援自動註冊客戶端。
    - 只能填密鑰標頭的（Codex、Gemini CLI 等）：請他在面板替你產生一把密鑰，照頁面顯示的設定自己填，不要貼給你。
    - 接好後通常要重開一個對話，才看得到 fleet 的工具。
-9. **收尾**：請他保存 `wrangler.local.jsonc`，更新時要用，裡面沒有密鑰。你跑在雲端時，執行 `npx --yes wrangler@4 logout`，不要留著他的登入。最後告訴他，下次可以說「幫我把一台機器加進 fleet」。
+9. **收尾**：
+   - 保存 `wrangler.local.jsonc`，更新時一定要用，裡面沒有密鑰。你跑在使用者電腦上時，告訴他檔案在哪個資料夾。你跑在雲端時，機器一回收檔案就沒了：能傳檔就把檔案傳給他，不能就把全文貼在對話裡，請他存成同名檔案，**等他確認存好**。
+   - 你跑在雲端時，執行 `npx --yes wrangler@4 logout`，不要留著他的登入。
+   - 告訴他，下次可以說「幫我把一台機器加進 fleet」。
 
 ## 加入機器
 
@@ -46,4 +49,6 @@
 
 ## 更新
 
-`git pull` 後執行 `./setup.sh update`，需要原本的 `wrangler.local.jsonc`。不碰密鑰與資料。
+換了機器或資料夾時，先 clone 這個儲存庫，把使用者保存的 `wrangler.local.jsonc` 放進來；沒有這個檔案不要重新安裝，會讓所有機器斷線。不需要 `setup.env`。
+
+`git pull` 後執行 `./setup.sh update`。不碰密鑰與資料，也會沿用原本有沒有開排程的選擇。

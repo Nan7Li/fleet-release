@@ -30,18 +30,25 @@ if [ -f setup.env ]; then
   done < setup.env
 fi
 
+case $FLEET_CRON in ""|on|off) ;; *) die "FLEET_CRON 只能留空，或填 on、off";; esac
+
 put() { # 把 CONF 裡的佔位符換成值
   F=$CONF K=$1 V=$2 node -e 'const fs=require("fs"),e=process.env;fs.writeFileSync(e.F,fs.readFileSync(e.F,"utf8").split(e.K).join(e.V))'
 }
 field() { sed -n "$1" "$CONF" | head -1; }
 release() {
   wr d1 execute "$FLEET_NAME" --remote --yes --file schema.sql -c "$CONF"
+  # 沒指定就沿用上次的選擇；它記在 CONF 裡，setup.env 不見了也不會變
+  if [ -z "$FLEET_CRON" ] && grep -qE '"crons": *\[ *\]' "$CONF"; then FLEET_CRON=off; fi
   local crons='["*/5 * * * *"]'; [ "$FLEET_CRON" != off ] || crons='[]'
   F=$CONF V=$crons node -e '
     const fs = require("fs"), e = process.env, s = fs.readFileSync(e.F, "utf8"), re = /"crons": *\[[^\]]*\]/;
     if (!re.test(s)) { console.error("錯誤：" + e.F + " 少了 triggers 設定，請照 wrangler.template.jsonc 補回"); process.exit(1); }
     fs.writeFileSync(e.F, s.replace(re, () => "\"crons\": " + e.V));'
-  wr deploy -c "$CONF" 2>&1 | tee "$CONF.log" && return
+  if wr deploy -c "$CONF" 2>&1 | tee "$CONF.log"; then
+    [ "$FLEET_CRON" != off ] || echo "注意：沒有排程，離線與到期告警、定時盤點、線路自動測試都不會運作。有額度後在 setup.env 寫 FLEET_CRON=on，再跑 ./setup.sh update"
+    return
+  fi
   if grep -qiE '(limit|exceed|maximum).*cron|cron.*(limit|exceed|maximum)' "$CONF.log"; then
     die "這個 Cloudflare 帳號的 cron 排程已用完。請使用者選一個：到後台刪掉不用的 cron（或升級付費方案）再重跑；或在 setup.env 寫 FLEET_CRON=off 先裝，但離線與到期告警、定時盤點、線路自動測試都不會運作"
   fi
@@ -80,7 +87,6 @@ if [ -t 0 ] && [ ! -s "$CONF" ] && [ -z "$FLEET_DOMAIN" ]; then
   read -rp "網域（已在你的 Cloudflare 帳號，如 fleet.example.com；沒有就按 Enter，用免費的 workers.dev）：" FLEET_DOMAIN
 fi
 case $FLEET_SECRETS in ""|dashboard) ;; *) die "FLEET_SECRETS 只能留空或填 dashboard";; esac
-case $FLEET_CRON in ""|off) ;; *) die "FLEET_CRON 只能留空或填 off";; esac
 DASH=; [ -z "$FLEET_SECRETS" ] || DASH=1
 [ -z "$DASH" ] || [ -z "$TG_BOT_TOKEN" ] || die "FLEET_SECRETS=dashboard 時不要在 setup.env 填 TG_BOT_TOKEN，請移除"
 [ -n "$DASH" ] || ask TG_BOT_TOKEN "專用 Telegram bot 的 token（找 @BotFather 建立）" "" hide
@@ -152,7 +158,6 @@ HOOK=$HOOK T=$TG_BOT_TOKEN F=$KEYFILE D=$DASH node -e '
   process.stdout.write(JSON.stringify({ ...own, SIGNING_KEY: signing, TG_WEBHOOK_SECRET: e.HOOK }));
 ' | wr secret bulk -c "$CONF"
 
-[ "$FLEET_CRON" != off ] || echo "注意：沒有排程，離線與到期告警、定時盤點、線路自動測試都不會運作。有額度後把 setup.env 的 FLEET_CRON 清空，再跑 ./setup.sh update"
 echo "等網域生效…"
 UP=
 for _ in $(seq 18); do
