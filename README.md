@@ -1,0 +1,60 @@
+# fleet
+
+讓 AI 管理你的 VPS：記得每台機器是什麼、改過什麼、踩過哪些坑；危險操作先傳到你的 Telegram，你按核准才執行。
+
+透過 MCP 連接 Claude、Codex、Gemini CLI 等工具。整套裝在**你自己的 Cloudflare 帳號**，作者碰不到你的機器和資料。
+
+> 免費使用，但不是開源軟體。這裡只提供編譯後的檔案，條款見 [LICENSE](LICENSE)。
+
+## 能做什麼
+
+- **一份機器資料**：用途、線路、到期日、服務與對外的埠，每個 AI 看到的都一樣
+- **操作**：執行指令、改設定（失敗自動回復）、傳檔、多台一起做
+- **核准**：會改東西的操作要你在 Telegram 按核准，也可以限時免核准；`/lockdown` 一鍵鎖定
+- **線路學習**：記住每條路通不通、快不快、效果好不好，試過不行的不會重試
+- **經驗與糾正**：你糾正過的事排在最前面，AI 動手前一定會看到
+- **告警**：離線、快到期、有沒寫日誌的變動，都會通知你
+
+## 需要準備
+
+- Cloudflare 帳號，以及一個已加入的網域
+- 一個專用的 Telegram bot（找 @BotFather 建立）
+- 安裝用的電腦：macOS、Linux 或 WSL，有 Node.js 22 以上
+- 被管理的機器：x86_64 Linux，用 systemd 或 OpenRC（Debian、Ubuntu、Alpine 等）。目前不支援 ARM
+
+## 安裝
+
+```sh
+npx wrangler login
+./setup.sh
+```
+
+照提示填網域與 Telegram 資料，最後會顯示主密鑰，**只顯示一次**。
+
+接著打開 `https://你的網域/panel`，用主密鑰登入，替每個 AI 各產生一把密鑰，頁面會給填好的設定。claude.ai 則是新增自訂連接器，填 `https://你的網域/mcp`。
+
+接好後對 AI 說：「幫我把一台新機器加進 fleet」，它會給你一行指令，貼到機器上用 root 執行。
+
+## 更新
+
+下載新版檔案，保留原本的 `wrangler.local.jsonc`，執行 `./setup.sh update`。機器上的 agent 用這行更新：
+
+```sh
+curl -fsSL https://你的網域/install.sh | sh
+```
+
+## Telegram 指令
+
+`/mcp` 連接方式、`/auto` 限時免核准、`/off` 結束免核准、`/learn` 開關線路自動測試、`/lockdown` 緊急鎖定、`/unlock` 解除
+
+## 安全須知
+
+- agent 以 root 執行，拿到主密鑰的人等於能送出操作。請妥善保管，平常只用面板發的密鑰。
+- 判斷哪些操作免核准、遮蔽輸出裡的密碼，靠的是文字比對，不是沙箱。核准前請看清楚內容。
+- 不要把密碼或私鑰寫進機器資料。
+
+## 移除
+
+機器上：`curl -fsSL https://你的網域/install.sh | sh -s -- --uninstall`
+
+再到 Cloudflare 後台刪除 Worker、D1 資料庫與 KV。
