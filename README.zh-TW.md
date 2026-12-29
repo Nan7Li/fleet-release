@@ -73,6 +73,8 @@ npx wrangler login
 curl -fsSL https://你的網域/install.sh | sh
 ```
 
+0.6.0 以前的 agent 可以照常用，但更新之前，讀 `/var/log` 的檔案每次都要你核准。
+
 ## Telegram 指令
 
 `/mcp` 連接方式、`/auto` 限時免核准、`/off` 結束免核准、`/learn` 開關線路自動測試、`/lockdown` 緊急鎖定、`/unlock` 解除

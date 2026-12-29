@@ -73,6 +73,8 @@ In the original folder run `git pull`, then `./setup.sh update` (keep `wrangler.
 curl -fsSL https://your-domain/install.sh | sh
 ```
 
+Agents older than 0.6.0 keep working, but every read in `/var/log` asks for your approval until you update them.
+
 ## Telegram commands
 
 `/mcp` how to connect, `/auto` timed auto-approval, `/off` end auto-approval, `/learn` automatic link tests on or off, `/lockdown` emergency lockdown, `/unlock` lift it
